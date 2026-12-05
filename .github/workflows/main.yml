@@ -1,0 +1,56 @@
+name: Unzip and Render 2D Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      quality:
+        description: 'Resolution Scale: 0.5 = 540p | 0.6667 = 720p | 1 = 1080p HD'
+        required: true
+        default: '1'
+      composition:
+        description: 'Composition ID (Video or Preview)'
+        required: true
+        default: 'Video'
+      concurrency:
+        description: 'Render Concurrency (Public ubuntu-latest has 4 vCPUs)'
+        required: true
+        default: '4'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip project archive and locate project folder
+        run: |
+          unzip -o "rene-baterbonia-project.zip"
+          PKG_DIR=$(dirname "$(find . -maxdepth 3 -name "package.json" | head -n 1)")
+          echo "PROJECT_DIR=$PKG_DIR" >> $GITHUB_ENV
+          echo "Found project in: $PKG_DIR"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Linux Chrome dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libgl1 libegl1
+
+      - name: Install project packages
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm install
+
+      - name: Render 2D Video
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx remotion render src/index.ts ${{ github.event.inputs.composition }} out.mp4 --timeout=180000 --concurrency=${{ github.event.inputs.concurrency }} --scale=${{ github.event.inputs.quality }}
+
+      - name: Upload rendered MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-rene-1080p
+          path: ${{ env.PROJECT_DIR }}/out.mp4
+          
