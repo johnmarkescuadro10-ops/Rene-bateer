@@ -42,6 +42,8 @@ jobs:
 
       - name: Install project packages
         working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          npm_config_onnxruntime_node_install_cuda_skip: "true"
         run: npm install
 
       - name: Render 2D Video
